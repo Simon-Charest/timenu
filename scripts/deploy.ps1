@@ -6,7 +6,7 @@ param(
     [string]$Python = 'python'
 )
 
-# Builds both menus, copies them to the TIPI's root, as TIPI.ASM and TIPI.TIMENU,
+# Builds both menus, copies them to the TIPI's root, as TIMENUASM and TIMENUXB,
 # then pushes the current branch to GitHub. Only commits are pushed: changes not
 # committed yet give a warning.
 #
@@ -56,7 +56,7 @@ try {
         $env:TIMENU_PASSWORD = $settings['PASSWORD']
         $scpOptions += '-o', 'NumberOfPasswordPrompts=1'
     }
-    $files = foreach ($name in 'ASM', 'TIMENU') {
+    $files = foreach ($name in 'TIMENUASM', 'TIMENUXB') {
         $file = Join-Path $temporaryDirectory $name
         Copy-Item -LiteralPath (Join-Path $buildDirectory "$($name.ToLowerInvariant()).tfi") -Destination $file
         $file
@@ -68,7 +68,7 @@ finally {
     foreach ($name in $askpassVariables) { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name]) }
     Remove-Item -LiteralPath $temporaryDirectory -Recurse -Force
 }
-Write-Host "Copied ASM and TIMENU to $target"
+Write-Host "Copied TIMENUASM and TIMENUXB to $target"
 
 if (git -C $projectRoot status --porcelain) {
     Write-Warning 'Some changes are not committed, so they will not be pushed to GitHub.'
