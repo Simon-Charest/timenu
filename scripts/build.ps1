@@ -20,8 +20,8 @@ function Invoke-Xdt99([string]$Tool, [string[]]$Arguments) {
 
 # LOADER and CLEAN run in small free areas of the scratchpad; bigger ones would
 # overwrite memory in use.
-$listing = Join-Path $buildDirectory 'asm.lst'
-Invoke-Xdt99 'xas99.py' @('-R', '-i', (Join-Path $sourceDirectory 'asm.a99'), '-L', $listing, '-o', (Join-Path $buildDirectory 'asm.img'))
+$listing = Join-Path $buildDirectory 'timenuasm.lst'
+Invoke-Xdt99 'xas99.py' @('-R', '-i', (Join-Path $sourceDirectory 'asm.a99'), '-L', $listing, '-o', (Join-Path $buildDirectory 'timenuasm.img'))
 foreach ($part in @(@('LDLEN', 64), @('CLLEN', 42))) {
     $match = Select-String -LiteralPath $listing -Pattern "^\d+\s+([0-9A-F]{4})\s+$($part[0])\s+EQU"
     if (-not $match) { throw "$($part[0]) was not found in the listing." }
@@ -29,8 +29,8 @@ foreach ($part in @(@('LDLEN', 64), @('CLLEN', 42))) {
     if ($size -gt $part[1]) { throw "$($part[0]) is $size bytes; the limit is $($part[1])." }
 }
 
-Invoke-Xdt99 'xbas99.py' @('-c', (Join-Path $sourceDirectory 'xb.xb'), '-o', (Join-Path $buildDirectory 'xb.prg'))
-foreach ($item in @(@('asm.img', 'TIMENUASM'), @('xb.prg', 'TIMENUXB'))) {
+Invoke-Xdt99 'xbas99.py' @('-c', (Join-Path $sourceDirectory 'xb.xb'), '-o', (Join-Path $buildDirectory 'timenuxb.prg'))
+foreach ($item in @(@('timenuasm.img', 'TIMENUASM'), @('timenuxb.prg', 'TIMENUXB'))) {
     $output = Join-Path $buildDirectory ($item[1].ToLowerInvariant() + '.tfi')
     Invoke-Xdt99 'xdm99.py' @('-T', (Join-Path $buildDirectory $item[0]), '-t', '-f', 'PROGRAM', '-n', $item[1], '-o', $output)
     Write-Host "Built $output"
