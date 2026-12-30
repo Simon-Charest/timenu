@@ -31,9 +31,10 @@
 360 D=1-(A$=N$(K))-2*(A$="LOAD") :: IF D>E THEN E=D :: B$=A$
 370 GOTO 340
 380 CLOSE #1 :: IF E=0 THEN 510
-390 ! Many games look for their files on DSK1, so point it at the folder.
+390 ! Many games look for their files on DSK1. With AUTO on, the TIPI points it
+395 ! at the folder of the program being loaded, only until the next reset.
 400 ON ERROR 420 :: OPEN #2:"PI.CONFIG",UPDATE,DISPLAY ,VARIABLE 80
-410 PRINT #2:"DSK1_DIR=";F$ :: CLOSE #2 :: GOTO 425
+410 PRINT #2:"AUTO=on" :: CLOSE #2 :: GOTO 425
 420 RETURN 425
 425 F$=F$&"."&B$
 430 ! RUN only takes a fixed name, so write the name into line 32000 first.

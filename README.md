@@ -30,8 +30,12 @@ holding all its files. From a folder, the menus start:
 - Extended BASIC: `LOAD`, else the program named like the folder, else the
   first program by name.
 
-Many Extended BASIC games look for their files on `DSK1`, so that menu points
-the TIPI's DSK1 at the game's folder first. It stays that way afterwards.
+Many Extended BASIC games look for their files on `DSK1`, so that menu turns
+on the TIPI's `AUTO` setting. The TIPI then points DSK1 at the folder of each
+program it loads, until the console is reset.
+
+Leave `DSK1_DIR` empty in the TIPI's settings: Extended BASIC runs `DSK1.LOAD`
+when it starts, so a game's folder there would start that game every time.
 
 ## Build and deploy
 
