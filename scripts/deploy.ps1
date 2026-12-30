@@ -3,12 +3,13 @@ param(
     [string]$EnvFile = (Join-Path (Split-Path -Parent $PSScriptRoot) '.env'),
     [string]$RemoteDirectory = '/home/tipi/tipi_disk',
     [string]$Xdt99Path = 'C:\xdt99',
-    [string]$Python = 'python'
+    [string]$Python = 'python',
+    [string]$Message = 'Update TI-Menu'
 )
 
-# Pushes the current branch to GitHub, then builds both menus and copies them to
-# the TIPI's root, as TIMENUASM and TIMENUXB. Only commits are pushed: changes
-# not committed yet give a warning. If the push fails, nothing is copied.
+# Commits every change, with -Message as the commit message, and pushes the
+# current branch to GitHub. Then builds both menus and copies them to the TIPI's
+# root, as TIMENUASM and TIMENUXB. If the push fails, nothing is copied.
 #
 # The TIPI's HOST, PORT, LOGIN_NAME and PASSWORD come from .env; copy
 # .env.example to .env and fill it in, or pass another file with -EnvFile.
@@ -22,7 +23,10 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $buildDirectory = Join-Path $projectRoot 'build'
 
 if (git -C $projectRoot status --porcelain) {
-    Write-Warning 'Some changes are not committed, so they will not be pushed to GitHub.'
+    git -C $projectRoot add --all
+    if ($LASTEXITCODE -ne 0) { throw "git add failed with exit code $LASTEXITCODE." }
+    git -C $projectRoot commit -m $Message
+    if ($LASTEXITCODE -ne 0) { throw "git commit failed with exit code $LASTEXITCODE." }
 }
 git -C $projectRoot push origin HEAD
 if ($LASTEXITCODE -ne 0) { throw "Pushing to GitHub failed with exit code $LASTEXITCODE." }

@@ -35,8 +35,9 @@ Needs Python and [xdt99](https://github.com/endlos99/xdt99) in `C:\xdt99`.
 
 ```powershell
 .\scripts\build.ps1    # into build\
-.\scripts\deploy.ps1   # pushes to GitHub, builds, then copies both menus to the TIPI's root
+.\scripts\deploy.ps1   # commits and pushes to GitHub, builds, then copies both menus to the TIPI's root
 ```
 
 `deploy.ps1` reads the TIPI's address and login from `.env`; copy `.env.example`
-to `.env` and fill it in. It pushes only what is committed.
+to `.env` and fill it in. It commits every
+change; `-Message "..."` sets the commit message.
