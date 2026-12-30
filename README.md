@@ -35,7 +35,7 @@ Needs Python and [xdt99](https://github.com/endlos99/xdt99) in `C:\xdt99`.
 
 ```powershell
 .\scripts\build.ps1    # into build\
-.\scripts\deploy.ps1   # builds, copies both menus to the TIPI's root, pushes to GitHub
+.\scripts\deploy.ps1   # pushes to GitHub, builds, then copies both menus to the TIPI's root
 ```
 
 `deploy.ps1` reads the TIPI's address and login from `.env`; copy `.env.example`

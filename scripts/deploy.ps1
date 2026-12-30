@@ -6,9 +6,9 @@ param(
     [string]$Python = 'python'
 )
 
-# Builds both menus, copies them to the TIPI's root, as TIMENUASM and TIMENUXB,
-# then pushes the current branch to GitHub. Only commits are pushed: changes not
-# committed yet give a warning.
+# Pushes the current branch to GitHub, then builds both menus and copies them to
+# the TIPI's root, as TIMENUASM and TIMENUXB. Only commits are pushed: changes
+# not committed yet give a warning. If the push fails, nothing is copied.
 #
 # The TIPI's HOST, PORT, LOGIN_NAME and PASSWORD come from .env; copy
 # .env.example to .env and fill it in, or pass another file with -EnvFile.
@@ -20,6 +20,13 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $buildDirectory = Join-Path $projectRoot 'build'
+
+if (git -C $projectRoot status --porcelain) {
+    Write-Warning 'Some changes are not committed, so they will not be pushed to GitHub.'
+}
+git -C $projectRoot push origin HEAD
+if ($LASTEXITCODE -ne 0) { throw "Pushing to GitHub failed with exit code $LASTEXITCODE." }
+Write-Host 'Pushed to GitHub'
 
 if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) {
     throw "Settings file not found: $EnvFile. Copy .env.example to .env and fill it in."
@@ -69,10 +76,3 @@ finally {
     Remove-Item -LiteralPath $temporaryDirectory -Recurse -Force
 }
 Write-Host "Copied TIMENUASM and TIMENUXB to $target"
-
-if (git -C $projectRoot status --porcelain) {
-    Write-Warning 'Some changes are not committed, so they will not be pushed to GitHub.'
-}
-git -C $projectRoot push origin HEAD
-if ($LASTEXITCODE -ne 0) { throw "Pushing to GitHub failed with exit code $LASTEXITCODE." }
-Write-Host 'Pushed to GitHub'
