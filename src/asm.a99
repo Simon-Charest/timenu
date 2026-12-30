@@ -1,0 +1,620 @@
+* TI-MENU: starts the assembly games in TIPI.GAMES.ASM
+* Run it from Editor/Assembler option 5. The folder is read each time, so new
+* games appear by themselves. A folder runs the file named like the folder,
+* else its first program.
+*
+* The games load over this program, and some fill the whole memory expansion.
+* So the last step, LOADER, runs in the scratchpad at >8380 with its registers
+* at >8300. The files are all checked first, because LOADER has no room to.
+
+       IDT  'TIMENU'
+       JMP  START
+
+VDPRD  EQU  >8800
+VDPWD  EQU  >8C00
+VDPWA  EQU  >8C02
+WS     EQU  >8300
+GPLWS  EQU  >83E0
+PAB    EQU  >3200            VDP address of the file control block
+BUF    EQU  >1000            VDP address of the file buffer
+BUFLEN EQU  >2100            an 8K part and its header, in whole sectors
+NAMLEN EQU  9                offset of the name length in the PAB
+MAXN   EQU  99
+PAGE   EQU  36               games per page
+
+START  LIMI 0
+       LWPI WS
+       BL   @FINDSR          find the TIPI's device routine
+       JMP  NOTIPI
+       CLR  @COUNT
+
+* --- Read the folder ---
+       LI   R1,ROOT
+       BL   @SETNAM
+       BL   @CLS
+       LI   R0,>0165
+       LI   R1,TREAD
+       BL   @PRINT
+       BL   @OPNCAT
+       JMP  NOGAME
+RDGAME BL   @RDCAT           R1 = name length, R2 = type
+       JMP  RDDONE
+       CI   R2,6
+       JEQ  KEEP
+       CI   R2,5
+       JNE  RDGAME
+KEEP   MOV  @COUNT,R3
+       CI   R3,MAXN
+       JHE  RDGAME
+       INC  @COUNT
+       SLA  R3,4             16 bytes a game: length, name, type
+       AI   R3,GAMES
+       MOVB @CATREC,*R3+
+       LI   R4,CATREC+1
+       LI   R5,10
+CPNAM  MOVB *R4+,*R3+
+       DEC  R5
+       JNE  CPNAM
+       SWPB R2
+       MOVB R2,@4(R3)
+       JMP  RDGAME
+RDDONE BL   @CLSCAT
+       MOV  @COUNT,R3
+       JNE  FIRST
+NOGAME LI   R1,TNONE
+       JMP  DIE
+NOTIPI LI   R1,TNOTIP
+DIE    MOV  R1,R10
+       BL   @CLS
+       MOV  R10,R1
+       LI   R0,>0162
+       BL   @PRINT
+       BL   @KEY             any key: back to the title screen
+       BLWP @0
+
+* --- Show a page ---
+FIRST  CLR  @TOP
+SHOW   BL   @CLS
+       LI   R0,>0008
+       LI   R1,TTITLE
+       BL   @PRINT
+       CLR  R9               entry on the page
+SHOW1  MOV  @TOP,R8
+       A    R9,R8
+       C    R8,@COUNT
+       JHE  SHOWN
+       CI   R9,PAGE
+       JHE  SHOWN
+       MOV  R9,R0            row 2-19, column 2 or 17
+       LI   R7,>0042
+       CI   R0,18
+       JL   LEFT
+       AI   R0,-18
+       AI   R7,15
+LEFT   SLA  R0,5
+       A    R7,R0
+       BL   @VWA
+       MOV  R8,R1
+       INC  R1
+       BL   @PNUM
+       SLA  R8,4
+       AI   R8,GAMES
+       MOVB *R8+,R2
+       SRL  R2,8
+SHOW2  MOVB *R8+,@VDPWD
+       DEC  R2
+       JNE  SHOW2
+       INC  R9
+       JMP  SHOW1
+SHOWN  LI   R0,>02A2
+       LI   R1,TASK
+       BL   @PRINT
+       MOV  @COUNT,R1
+       CI   R1,PAGE
+       JLE  INPUT
+       LI   R0,>02E2
+       LI   R1,TNEXT
+       BL   @PRINT
+
+* --- Read a number: up to two digits, then Enter ---
+INPUT  CLR  R8               number
+       CLR  @DIGITS
+       CLR  R9               digits typed
+CURSOR LI   R0,>02B0
+       A    R9,R0
+       BL   @VWA
+       LI   R1,>5F20
+       MOVB R1,@VDPWD
+       SWPB R1
+       MOVB R1,@VDPWD
+GETKEY BL   @KEY
+       CI   R0,13
+       JEQ  ENTER
+       CI   R0,8             FCTN-S: start again
+       JEQ  RETYPE
+       CI   R9,2
+       JHE  GETKEY
+       AI   R0,-48
+       CI   R0,9
+       JH   GETKEY
+       MOV  R0,R10
+       LI   R0,>02B0
+       A    R9,R0
+       BL   @VWA
+       MOV  R10,R1
+       AI   R1,48
+       SWPB R1
+       MOVB R1,@VDPWD
+       LI   R1,10
+       MPY  R1,R8            product in R8-R9, so keep the digit count
+       JMP  GOTDIG
+RETYPE LI   R0,>02B0
+       LI   R1,TBLANK
+       BL   @PRINT
+       JMP  INPUT
+GOTDIG MOV  R9,R8
+       A    R10,R8
+       INC  @DIGITS
+       MOV  @DIGITS,R9
+       JMP  CURSOR
+ENTER  MOV  R9,R9
+       JNE  PICK
+       MOV  @TOP,R1          Enter alone: next page
+       AI   R1,PAGE
+       C    R1,@COUNT
+       JL   NEXTPG
+       CLR  R1
+NEXTPG MOV  R1,@TOP
+       B    @SHOW
+BADNUM LI   R1,TBAD
+MSG    LI   R0,>02C2
+       BL   @PRINT
+       JMP  RETYPE
+PICK   DEC  R8
+       C    R8,@COUNT
+       JHE  BADNUM
+
+* --- Work out the file name ---
+       SLA  R8,4
+       AI   R8,GAMES
+       MOV  R8,@GAME
+       LI   R0,>02C2
+       LI   R1,TLOAD
+       BL   @PRINT
+       LI   R1,ROOT
+       BL   @SETNAM
+       MOV  @GAME,R1
+       BL   @ADDNAM
+       MOV  @GAME,R1
+       MOVB @15(R1),R2
+       SRL  R2,8
+       CI   R2,6
+       JNE  CHECK
+       LI   R1,TDOT          a folder: look inside it
+       BL   @ADDNAM
+       CLR  @FOUND
+       BL   @OPNCAT
+       JMP  NOFILE
+SCAN   BL   @RDCAT
+       JMP  SCANNED
+       CI   R2,5
+       JNE  SCAN
+       LI   R3,CATREC        same name as the folder?
+       MOV  @GAME,R4
+       MOVB *R3,R5
+       SRL  R5,8
+       INC  R5
+SAME   CB   *R3+,*R4+
+       JNE  OTHER
+       DEC  R5
+       JNE  SAME
+       JMP  TAKE
+OTHER  MOV  @FOUND,R3
+       JNE  SCAN
+TAKE   LI   R3,CATREC
+       LI   R4,FILE
+       LI   R5,11
+TAKE1  MOVB *R3+,*R4+
+       DEC  R5
+       JNE  TAKE1
+       INC  @FOUND
+       JMP  SCAN
+SCANNED BL  @CLSCAT
+       MOV  @FOUND,R3
+       JEQ  NOFILE
+       LI   R1,FILE
+       BL   @ADDNAM
+       JMP  CHECK
+NOFILE LI   R1,TNOFIL
+       B    @MSG
+
+* --- Check every part of the game before letting go of this program ---
+CHECK  LI   R9,FIRSTA
+       CLR  *R9
+       MOV  @NAMEND,R8
+       DEC  R8
+       MOVB *R8,@LASTCH
+CHECK1 LI   R1,>0500         opcode 5, load
+       CLR  R2
+       LI   R3,BUFLEN
+       BL   @IO
+       JMP  CKFAIL
+       LI   R0,BUF
+       BL   @VRA
+       LI   R3,HEADER
+       LI   R2,6
+CHECK2 MOVB @VDPRD,*R3+
+       DEC  R2
+       JNE  CHECK2
+       MOV  @HEADER+2,R2     length, and a sane address
+       JEQ  CKFAIL
+       CI   R2,>2000
+       JH   CKFAIL
+       MOV  @HEADER+4,R3
+       CI   R3,>2000
+       JL   CKFAIL
+       MOV  *R9,R2
+       JNE  CHECK3
+       MOV  R3,*R9
+CHECK3 AB   @ONE,*R8         next part: PARSEC, PARSED, PARSEE...
+       MOV  @HEADER,R2
+       JNE  CHECK1
+       JMP  LAUNCH
+CKFAIL LI   R1,TBADF
+       B    @MSG
+
+* --- Hand over to LOADER ---
+LAUNCH MOVB @LASTCH,*R8
+       LI   R1,>0500
+       CLR  R2
+       LI   R3,BUFLEN
+       BL   @PUTPAB
+       BL   @CLS
+       MOV  @DSRENT,@LDENT
+       MOV  @FIRSTA,@CLADDR
+       LI   R1,LOADER
+       LI   R2,>8380
+       LI   R3,LDLEN
+MOVELD MOV  *R1+,*R2+
+       DECT R3
+       JNE  MOVELD
+       LI   R1,CLEAN
+       LI   R2,>8320
+       LI   R3,CLLEN
+MOVECL MOV  *R1+,*R2+
+       DECT R3
+       JNE  MOVECL
+       CLR  @>837C
+       MOV  @DSRCRU,@GPLWS+24
+       MOV  @DSRCRU,@>83D0
+       LI   R0,VDPWA
+       LI   R1,VDPRD
+       MOV  @NAMEND,R4       VDP write address of the name's last character
+       S    @PCBASE,R4
+       AI   R4,PAB+>4000-1
+       MOVB @LASTCH,R5
+       LI   R6,PAB+NAMLEN+5  just after "TIPI"
+       LI   R7,BUF
+       LI   R14,WS+22        end of the R8-R10 header
+       LI   R13,>8320        CLEAN
+       LI   R15,4
+       MOV  R15,@>8354
+       B    @>8380
+
+* Position-independent, 64 bytes at most. R8-R10 receive the file header:
+* more parts, length, address.
+LOADER MOVB @WS+9,*R0        name the next part
+       MOVB R4,*R0
+       MOVB R5,@VDPWD
+       AI   R5,>0100
+       MOV  R6,@>8356
+       LWPI GPLWS
+       SBO  0
+       BL   @0               patched with the device routine's address
+LDENT  EQU  $-2
+       NOP                   cannot fail: CHECK has just loaded it
+       SBZ  0
+       LWPI WS
+       MOVB R15,*R0          >00, low byte of BUF
+       MOVB R7,*R0
+       LI   R3,WS+16
+LDHEAD MOVB *R1,*R3+
+       C    R3,R14
+       JNE  LDHEAD
+LDCOPY MOVB *R1,*R10+
+       DEC  R9
+       JNE  LDCOPY
+       MOV  R8,R8
+       JNE  LOADER
+       B    *R13
+LDLEN  EQU  $-LOADER
+
+* Position-independent, at >8320, 42 bytes at most. Leaves the scratchpad as
+* Editor/Assembler does, which some games rely on, and starts the game.
+CLEAN  LWPI GPLWS
+       LI   R1,>8380
+CLEAN1 CLR  *R1+
+       CI   R1,>83C0
+       JNE  CLEAN1
+       LI   R1,WS
+CLEAN2 CLR  *R1+
+       CI   R1,WS+32
+       JNE  CLEAN2
+       LI   R0,0             patched with the game's address
+CLADDR EQU  $-2
+       MOV  R0,@WS
+       B    *R0
+CLLEN  EQU  $-CLEAN
+
+* === Files ===
+
+* Find the device routine for "TIPI" in the peripheral cards.
+* Returns to the next instruction if there is none, else skips it.
+FINDSR LI   R12,>1000
+FD1    SBO  0
+       CB   @>4000,@HAA
+       JNE  FD4
+       MOV  @>4008,R1        list of device names
+FD2    JEQ  FD4
+       MOV  R1,R2
+       MOV  *R2+,R3          next entry
+       MOV  *R2+,R4          routine
+       CB   *R2+,@TIPI
+       JNE  FD3
+       LI   R5,TIPI+1
+       LI   R6,4
+FD5    CB   *R2+,*R5+
+       JNE  FD3
+       DEC  R6
+       JNE  FD5
+       MOV  R4,@DSRENT
+       MOV  R12,@DSRCRU
+       SBZ  0
+       INCT R11
+       B    *R11
+FD3    MOV  R3,R1
+       JMP  FD2
+FD4    SBZ  0
+       AI   R12,>0100
+       CI   R12,>2000
+       JL   FD1
+       B    *R11
+
+* Set the file name from the length-and-text string at R1; ADDNAM adds to it.
+SETNAM LI   R2,PABCPY+NAMLEN+1
+       MOV  R2,@NAMEND
+ADDNAM MOV  @NAMEND,R2
+       MOVB *R1+,R3
+       SRL  R3,8
+AN1    MOVB *R1+,*R2+
+       DEC  R3
+       JNE  AN1
+       MOV  R2,@NAMEND
+       S    @PCBASE,R2
+       AI   R2,-NAMLEN-1
+       SWPB R2
+       MOVB R2,@PABCPY+NAMLEN
+       B    *R11
+
+* Put the PAB in VDP memory: R1 = opcode and flags, R2 = record, R3 = size.
+PUTPAB MOV  R11,@RET1
+       MOV  R1,@PABCPY
+       MOV  R3,@PABCPY+6
+       LI   R1,BUF
+       MOV  R1,@PABCPY+2
+       MOVB @PABCPY,R1
+       CI   R1,>0500
+       JHE  PP1              for a load, bytes 6-7 are the size
+       MOV  R2,@PABCPY+6
+       SWPB R3
+       MOVB R3,@PABCPY+4
+PP1    LI   R0,PAB
+       BL   @VWA
+       LI   R1,PABCPY
+       MOV  @NAMEND,R2
+       S    R1,R2
+PP2    MOVB *R1+,@VDPWD
+       DEC  R2
+       JNE  PP2
+       MOV  @RET1,R11
+       B    *R11
+
+* Do one file operation, as PUTPAB. Skips the next instruction if it worked.
+IO     MOV  R11,@RET2
+       BL   @PUTPAB
+       LI   R1,PAB+NAMLEN+5
+       MOV  R1,@>8356
+       LI   R1,4
+       MOV  R1,@>8354
+       MOV  @DSRCRU,@>83D0
+       MOV  @DSRCRU,@GPLWS+24
+       MOV  @DSRENT,@GPLWS+18
+       LWPI GPLWS
+       SBO  0
+       BL   *R9
+       JMP  IOBAD
+       SBZ  0
+       LWPI WS
+       LI   R0,PAB+1         error code in the top three bits
+       BL   @VRA
+       MOVB @VDPRD,R1
+       MOV  @RET2,R11
+       ANDI R1,>E000
+       JNE  IO1
+       INCT R11
+IO1    B    *R11
+IOBAD  SBZ  0
+       LWPI WS
+       MOV  @RET2,R11
+       B    *R11
+
+* Open the folder and skip its first record. Skips an instruction if it worked.
+OPNCAT MOV  R11,@RET3
+       CLR  @RECNO
+       LI   R1,>000D         open: input, internal, fixed, relative
+       CLR  R2
+       LI   R3,38
+       BL   @IO
+       JMP  OCBAD
+       BL   @RDCAT
+       NOP                   an unnamed disk still counts
+       MOV  @RET3,R11
+       INCT R11
+       B    *R11
+OCBAD  MOV  @RET3,R11
+       B    *R11
+CLSCAT MOV  R11,@RET3
+       LI   R1,>010D
+       CLR  R2
+       LI   R3,38
+       BL   @IO
+       NOP
+       MOV  @RET3,R11
+       B    *R11
+
+* Read an entry into CATREC, type in R2. Skips an instruction unless at the end.
+RDCAT  MOV  R11,@RET4
+       LI   R1,>020D
+       MOV  @RECNO,R2
+       INC  @RECNO
+       LI   R3,38
+       BL   @IO
+       JMP  RCEND
+       LI   R0,BUF
+       BL   @VRA
+       LI   R1,CATREC
+       LI   R2,38
+RC1    MOVB @VDPRD,*R1+
+       DEC  R2
+       JNE  RC1
+       MOVB @CATREC,R1
+       SRL  R1,8
+       JEQ  RCEND
+       CI   R1,10
+       JH   RCEND
+* The type is a floating point number: >08 >40 >0n.
+       MOVB @CATREC+2(R1),R2
+       SWPB R2
+       MOVB @CATREC+3(R1),R2
+       SWPB R2
+       ABS  R2               negative means write-protected
+       ANDI R2,>00FF
+       MOV  @RET4,R11
+       INCT R11
+       B    *R11
+RCEND  MOV  @RET4,R11
+       B    *R11
+
+* === Screen and keyboard ===
+
+VWA    ORI  R0,>4000
+VRA    SWPB R0
+       MOVB R0,@VDPWA
+       SWPB R0
+       MOVB R0,@VDPWA
+       ANDI R0,>3FFF
+       B    *R11
+CLS    MOV  R11,@RET1
+       CLR  R0
+       BL   @VWA
+       LI   R1,>2000
+       LI   R2,768
+CLS1   MOVB R1,@VDPWD
+       DEC  R2
+       JNE  CLS1
+       MOV  @RET1,R11
+       B    *R11
+PRINT  MOV  R11,@RET1
+       BL   @VWA
+       MOVB *R1+,R2
+       SRL  R2,8
+PR1    MOVB *R1+,@VDPWD
+       DEC  R2
+       JNE  PR1
+       MOV  @RET1,R11
+       B    *R11
+* Print R1 (1-99) as two characters and a space.
+PNUM   CLR  R0
+       LI   R2,10
+       DIV  R2,R0
+       MOV  R0,R0
+       JNE  PN1
+       LI   R0,-16           a space instead of a leading zero
+PN1    AI   R0,48
+       AI   R1,48
+       SWPB R0
+       SWPB R1
+       MOVB R0,@VDPWD
+       NOP
+       MOVB R1,@VDPWD
+       LI   R0,>2000
+       MOVB R0,@VDPWD
+       B    *R11
+* Wait for a key press, returned in R0.
+KEY    LI   R0,>0500         keyboard mode 5
+       MOVB R0,@>8374
+KEY1   LWPI GPLWS
+       BL   @>000E
+       LWPI WS
+       MOVB @>837C,R0
+       ANDI R0,>2000
+       JEQ  KEY1
+       MOVB @>8375,R0
+       SRL  R0,8
+       B    *R11
+
+* === Data ===
+TIPI   BYTE 4
+       TEXT 'TIPI'
+HAA    BYTE >AA
+ONE    BYTE >01
+ROOT   BYTE 15
+       TEXT 'TIPI.GAMES.ASM.'
+TDOT   BYTE 1
+       TEXT '.'
+TTITLE BYTE 15
+       TEXT 'ASSEMBLY MENU  '
+TREAD  BYTE 20
+       TEXT 'READING THE GAMES...'
+TNONE  BYTE 14
+       TEXT 'NO GAMES FOUND'
+TNOTIP BYTE 14
+       TEXT 'TIPI NOT FOUND'
+TASK   BYTE 12
+       TEXT 'GAME NUMBER?'
+TNEXT  BYTE 23
+       TEXT 'ENTER ALONE = NEXT PAGE'
+TBLANK BYTE 3
+       TEXT '   '
+TBAD   BYTE 25
+       TEXT 'NO GAME HAS THAT NUMBER  '
+TLOAD  BYTE 25
+       TEXT 'LOADING...               '
+TNOFIL BYTE 25
+       TEXT 'NO PROGRAM IN THIS FOLDER'
+TBADF  BYTE 25
+       TEXT 'THIS FILE IS NOT A GAME  '
+       EVEN
+PCBASE DATA PABCPY
+DIGITS DATA 0
+COUNT  DATA 0
+TOP    DATA 0
+GAME   DATA 0
+FOUND  DATA 0
+RECNO  DATA 0
+FIRSTA DATA 0
+NAMEND DATA 0
+DSRENT DATA 0
+DSRCRU DATA 0
+RET1   DATA 0
+RET2   DATA 0
+RET3   DATA 0
+RET4   DATA 0
+HEADER BSS  6
+LASTCH BSS  2
+FILE   BSS  12
+CATREC BSS  40
+PABCPY DATA 0,0,0,0,0
+       BSS  54
+GAMES  BSS  MAXN*16
+       END
