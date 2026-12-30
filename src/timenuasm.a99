@@ -21,9 +21,27 @@ BUFLEN EQU  >2100            an 8K part and its header, in whole sectors
 NAMLEN EQU  9                offset of the name length in the PAB
 MAXN   EQU  99
 PAGE   EQU  36               games per page
+COLTAB EQU  >0380            VDP address of the colours, 32 bytes
 
 START  LIMI 0
        LWPI WS
+* White on black, keeping Editor/Assembler's colours for the game.
+       LI   R0,COLTAB
+       BL   @VRA
+       LI   R1,COLORS
+       LI   R2,32
+SAVCOL MOVB @VDPRD,*R1+
+       DEC  R2
+       JNE  SAVCOL
+       LI   R0,COLTAB
+       BL   @VWA
+       LI   R1,>F000
+       LI   R2,32
+WHITE  MOVB R1,@VDPWD
+       DEC  R2
+       JNE  WHITE
+       LI   R0,>87F1         VDP register 7: black background
+       BL   @VRA
        BL   @FINDSR          find the TIPI's device routine
        JMP  NOTIPI
        CLR  @COUNT
@@ -270,6 +288,15 @@ LAUNCH MOVB @LASTCH,*R8
        LI   R3,BUFLEN
        BL   @PUTPAB
        BL   @CLS
+       LI   R0,COLTAB        put Editor/Assembler's colours back
+       BL   @VWA
+       LI   R1,COLORS
+       LI   R2,32
+OLDCOL MOVB *R1+,@VDPWD
+       DEC  R2
+       JNE  OLDCOL
+       LI   R0,>87F3
+       BL   @VRA
        MOV  @DSRENT,@LDENT
        MOV  @FIRSTA,@CLADDR
        LI   R1,LOADER
@@ -614,6 +641,7 @@ HEADER BSS  6
 LASTCH BSS  2
 FILE   BSS  12
 CATREC BSS  40
+COLORS BSS  32
 PABCPY DATA 0,0,0,0,0
        BSS  54
 GAMES  BSS  MAXN*16

@@ -7,7 +7,11 @@ The folders are read every time, so a new game shows up without rebuilding.
 | Menu | Cartridge | How to start it | Games |
 | --- | --- | --- | --- |
 | Assembly | Editor/Assembler | Option 5, `TIPI.TIMENUASM` | `TIPI.GAMES.ASM` |
-| Extended BASIC | Extended BASIC | `RUN "TIPI.TIMENUXB"` | `TIPI.GAMES.XB`, then `TIPI.GAMES.BAS` |
+| Extended BASIC | Extended BASIC | `RUN "TIPI.TIMENUXB"` | `TIPI.GAMES.XB` and `TIPI.GAMES.BAS` |
+
+| Assembly | Extended BASIC |
+| --- | --- |
+| ![The assembly menu, listing 24 games](img/timenuasm.png) | ![The Extended BASIC menu, listing 15 games](img/timenuxb.png) |
 
 Keep Alpha Lock down while typing. A page shows 36 games; with more, Enter
 alone shows the next page. Each menu shows up to 99 games.
