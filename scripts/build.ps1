@@ -30,7 +30,7 @@ foreach ($part in @(@('LDLEN', 64), @('CLLEN', 42))) {
 }
 
 Invoke-Xdt99 'xbas99.py' @('-c', (Join-Path $sourceDirectory 'xb.xb'), '-o', (Join-Path $buildDirectory 'xb.prg'))
-foreach ($item in @(@('asm.img', 'ASM'), @('xb.prg', 'XB'))) {
+foreach ($item in @(@('asm.img', 'ASM'), @('xb.prg', 'TIMENU'))) {
     $output = Join-Path $buildDirectory ($item[1].ToLowerInvariant() + '.tfi')
     Invoke-Xdt99 'xdm99.py' @('-T', (Join-Path $buildDirectory $item[0]), '-t', '-f', 'PROGRAM', '-n', $item[1], '-o', $output)
     Write-Host "Built $output"
